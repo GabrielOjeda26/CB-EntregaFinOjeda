@@ -1,0 +1,177 @@
+<link rel="stylesheet" href="/css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<div class="container">
+  <h1>Lista de productos</h1>
+  <div id="checkoutContainer"></div>
+  <button class="btn-delete" id="logoutBtn">Salir</button>
+</div>
+
+<table class="product-table">
+  <thead>
+    <tr>
+      <th>Imagen</th>
+      <th>Nombre</th>
+      <th>Categoría</th>
+      <th>Precio</th>
+      <th>Stock</th>
+      <th>Acciones</th>
+    </tr>
+  </thead>
+  <tbody>
+    {{#each products}}
+      <tr>
+        <td><img src="{{this.thumbnail}}" alt="{{this.title}}" width="60"></td>
+        <td>{{this.title}}</td>
+        <td>{{this.category}}</td>
+        <td>${{this.price}}</td>
+        <td>{{this.stock}}</td>
+        <td>
+          <button class="add-to-cart-btn btn-add" data-id="{{this._id}}" data-title="{{this.title}}" data-price="{{this.price}}">Agregar al carrito</button>
+          <a href="/products/{{this._id}}">
+            <button class="btn-real-time-products">Ver detalle</button>
+          </a>
+        </td>
+      </tr>
+    {{/each}}
+  </tbody>
+</table>
+
+<script>
+/* -------------------------------
+   CONFIGURACIÓN SWEETALERT2
+--------------------------------*/
+const Toast = Swal.mixin({
+  toast: true,
+  position: "top-end",
+  showConfirmButton: false,
+  timer: 1500,
+  timerProgressBar: true,
+});
+
+/* -------------------------------
+   1️⃣  BOTÓN SALIR (confirmar logout)
+--------------------------------*/
+document.getElementById("logoutBtn").addEventListener("click", async () => {
+  const confirm = await Swal.fire({
+    title: "¿Estás seguro que querés salir?",
+    icon: "warning",
+    showCancelButton: true,
+    confirmButtonText: "Sí, salir",
+    cancelButtonText: "Cancelar"
+  });
+
+  if (confirm.isConfirmed) {
+    // vuelve al login o home principal
+    window.location.href = "/";
+  }
+});
+
+/* -------------------------------
+   2️⃣  AGREGAR AL CARRITO
+--------------------------------*/
+async function addToCart(pid, title, price) {
+  try {
+    let cid = localStorage.getItem("cartId");
+
+    // si no hay carrito, crear uno nuevo
+    if (!cid) {
+      const res = await fetch("/api/carts", { method: "POST" });
+      if (!res.ok) throw new Error("No se pudo crear el carrito");
+      const data = await res.json();
+      cid = data._id || data.id;
+      localStorage.setItem("cartId", cid);
+    }
+
+    // agregar producto
+    const res2 = await fetch(`/api/carts/${cid}/product/${pid}`, { method: "POST" });
+    if (!res2.ok) throw new Error("Error al agregar producto");
+
+    // guardar productos seleccionados en localStorage para mostrar luego
+    let selected = JSON.parse(localStorage.getItem("selectedProducts") || "[]");
+    selected.push({ title, price });
+    localStorage.setItem("selectedProducts", JSON.stringify(selected));
+
+    // mostrar alerta bonita
+    Toast.fire({
+      icon: "success",
+      title: `Producto "${title}" agregado con éxito`
+    });
+
+    // mostrar botón de finalizar compra
+    showCheckoutButton(cid);
+  } catch (err) {
+    console.error(err);
+    Swal.fire("Error", "No se pudo agregar el producto al carrito", "error");
+  }
+}
+
+function showCheckoutButton(cid) {
+  const container = document.getElementById("checkoutContainer");
+  if (!container) return;
+  container.innerHTML = `<button class="btn-finalizar" id="finalizarCompraBtn">Finalizar compra</button>`;
+}
+
+/* -------------------------------
+   3️⃣  FINALIZAR COMPRA
+--------------------------------*/
+document.addEventListener("click", async (e) => {
+  if (e.target.classList.contains("btn-finalizar")) {
+    const selected = JSON.parse(localStorage.getItem("selectedProducts") || "[]");
+
+    if (selected.length === 0) {
+      return Swal.fire("Tu carrito está vacío", "", "info");
+    }
+
+    // Generar HTML con los productos
+    const itemsHtml = selected
+      .map(p => `<li>${p.title} - $${p.price}</li>`)
+      .join("");
+
+    const confirm = await Swal.fire({
+      title: "Resumen de compra",
+      html: `<ul style="text-align:left">${itemsHtml}</ul><br><strong>Total:</strong> $${selected.reduce((acc, p) => acc + Number(p.price), 0)}`,
+      showCancelButton: true,
+      confirmButtonText: "Finalizar compra",
+      cancelButtonText: "Seguir comprando"
+    });
+
+    if (confirm.isConfirmed) {
+      const cid = localStorage.getItem("cartId");
+      const res = await fetch(`/api/carts/${cid}/checkout`, { method: "POST" });
+      const data = await res.json();
+
+      if (res.ok) {
+        const detallesHTML = data.detalle
+          .map(d => `<li>${d.title} (x${d.quantity}) - $${d.subtotal}</li>`)
+          .join("");
+
+        Swal.fire({
+          title: "Compra finalizada ",
+          html: `<ul style="text-align:left">${detallesHTML}</ul><br><strong>Total: $${data.total}</strong>`,
+          icon: "success"
+        });
+
+        localStorage.removeItem("selectedProducts");
+        localStorage.removeItem("cartId");
+        document.getElementById("checkoutContainer").innerHTML = "";
+      } else {
+        Swal.fire("Error", data.error || "No se pudo procesar la compra", "error");
+      }
+    }
+
+  }
+});
+
+/* -------------------------------
+   4️⃣  ESCUCHA GLOBAL: AGREGAR AL CARRITO
+--------------------------------*/
+document.addEventListener("click", (e) => {
+  if (e.target.classList.contains("add-to-cart-btn")) {
+    const pid = e.target.dataset.id;
+    const title = e.target.dataset.title;
+    const price = e.target.dataset.price;
+    addToCart(pid, title, price);
+  }
+});
+</script>

@@ -1,37 +1,169 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Lista de productos</title>
-  <link rel="stylesheet" href="/css/style.css">
-  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-</head>
-<body>
-  <h1>Lista de productos</h1>
+<link rel="stylesheet" href="/css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
-<table>
+<div class="container">
+  <h1>Backoffice</h1>
+  <button id="openAddProduct" class="btn-add-main">Agregar producto</button>
+  <button class="delete-btn" id="BtnSalir">Salir</button>
+</div>
+<table class="product-table">
   <thead>
     <tr>
+      <th>Imagen</th>
       <th>Nombre</th>
+      <th>Categoría</th>
       <th>Precio</th>
+      <th>Stock</th>
+      <th>Acciones</th>
     </tr>
   </thead>
   <tbody>
     {{#each products}}
       <tr>
+        <td><img src="{{this.thumbnail}}" alt="{{this.title}}" width="60"></td>
         <td>{{this.title}}</td>
+        <td>{{this.category}}</td>
         <td>${{this.price}}</td>
+        <td>{{this.stock}}</td>
+        <td>
+          <button class="btn-edit" data-id="{{this._id}}">Editar</button>
+          <button class="btn-delete" data-id="{{this._id}}">Eliminar</button>
+        </td>
       </tr>
     {{/each}}
   </tbody>
 </table>
-<div class="container">
-    <button class="btn-real-time-products"><a href="/realtimeproducts" class="text">Ir a vista en tiempo real</a></i></button>
-</div>
 
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-</body>
-</html>
+<script>
+/* -------------------------------
+   1️⃣  AGREGAR PRODUCTO (SweetAlert)
+--------------------------------*/
+document.getElementById('openAddProduct').addEventListener('click', async () => {
+  const { value: formValues } = await Swal.fire({
+    title: 'Agregar nuevo producto',
+    html:
+      `<input id="swal-title" class="swal2-input" placeholder="Título" required>
+       <input id="swal-description" class="swal2-input" placeholder="Descripción">
+       <input id="swal-price" class="swal2-input" placeholder="Precio" type="number" required>
+       <input id="swal-category" class="swal2-input" placeholder="Categoría">
+       <input id="swal-stock" class="swal2-input" placeholder="Stock" type="number">
+       <input id="swal-thumbnail" class="swal2-input" placeholder="URL de imagen">`,
+    confirmButtonText: 'Guardar',
+    showCancelButton: true,
+    cancelButtonText: 'Cancelar',
+    focusConfirm: false,
+    preConfirm: () => {
+      return {
+        title: document.getElementById('swal-title').value,
+        description: document.getElementById('swal-description').value,
+        price: document.getElementById('swal-price').value,
+        category: document.getElementById('swal-category').value,
+        stock: document.getElementById('swal-stock').value,
+        thumbnail: document.getElementById('swal-thumbnail').value
+      };
+    }
+  });
 
+  if (formValues) {
+    const res = await fetch('/api/products', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(formValues)
+    });
+    if (res.ok) {
+      Swal.fire('Producto agregado', '', 'success').then(() => location.reload());
+    } else {
+      Swal.fire('Error', 'No se pudo agregar el producto', 'error');
+    }
+  }
+});
 
+/* -------------------------------
+   2️⃣  EDITAR PRODUCTO
+--------------------------------*/
+document.addEventListener('click', async (e) => {
+  if (e.target.classList.contains('btn-edit')) {
+    const id = e.target.dataset.id;
+    const res = await fetch(`/api/products/${id}`);
+    const product = await res.json();
+
+    const { value: updated } = await Swal.fire({
+      title: 'Editar producto',
+      html:
+        `<input id="swal-title" class="swal2-input" placeholder="Título" value="${product.title}">
+         <input id="swal-description" class="swal2-input" placeholder="Descripción" value="${product.description || ''}">
+         <input id="swal-price" class="swal2-input" placeholder="Precio" type="number" value="${product.price}">
+         <input id="swal-category" class="swal2-input" placeholder="Categoría" value="${product.category || ''}">
+         <input id="swal-stock" class="swal2-input" placeholder="Stock" type="number" value="${product.stock}">
+         <input id="swal-thumbnail" class="swal2-input" placeholder="URL de imagen" value="${product.thumbnail || ''}">`,
+      confirmButtonText: 'Guardar cambios',
+      showCancelButton: true,
+      cancelButtonText: 'Cancelar',
+      focusConfirm: false,
+      preConfirm: () => ({
+        title: document.getElementById('swal-title').value,
+        description: document.getElementById('swal-description').value,
+        price: document.getElementById('swal-price').value,
+        category: document.getElementById('swal-category').value,
+        stock: document.getElementById('swal-stock').value,
+        thumbnail: document.getElementById('swal-thumbnail').value
+      })
+    });
+
+    if (updated) {
+      const updateRes = await fetch(`/api/products/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updated)
+      });
+      if (updateRes.ok) {
+        Swal.fire('Cambios guardados', '', 'success').then(() => location.reload());
+      } else {
+        Swal.fire('Error', 'No se pudo actualizar el producto', 'error');
+      }
+    }
+  }
+});
+
+/* -------------------------------
+   3️⃣  ELIMINAR PRODUCTO (confirmación)
+--------------------------------*/
+document.addEventListener('click', async (e) => {
+  if (e.target.classList.contains('btn-delete')) {
+    const id = e.target.dataset.id;
+
+    const confirm = await Swal.fire({
+      title: '¿Eliminar producto?',
+      text: 'Esta acción no se puede deshacer.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, eliminar',
+      cancelButtonText: 'Cancelar'
+    });
+
+    if (confirm.isConfirmed) {
+      const res = await fetch(`/api/products/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        Swal.fire('Eliminado', '', 'success').then(() => location.reload());
+      } else {
+        Swal.fire('Error', 'No se pudo eliminar el producto', 'error');
+      }
+    }
+  }
+});
+
+document.getElementById("BtnSalir").addEventListener("click", async () => {
+  const confirm = await Swal.fire({
+    title: "¿Estás seguro que querés salir?",
+    icon: "warning",
+    showCancelButton: true,
+    confirmButtonText: "Sí, salir",
+    cancelButtonText: "Cancelar"
+  });
+
+  if (confirm.isConfirmed) {
+    // vuelve al login o home principal
+    window.location.href = "/";
+  }
+});
+</script>

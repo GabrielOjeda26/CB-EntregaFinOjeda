@@ -1,9 +1,8 @@
 body {
   font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
-  background: #f7f8fc;
+  background: white;
   color: #333;
   margin: 0;
-  padding: 20px;
 }
 
 h1 {
@@ -61,13 +60,16 @@ button {
   margin-top: 20px;
 }
 
-.btn-add:hover {
-  background-color: #1e7e34;
-}
-
 .btn-real-time-products{
   background-color: #007bff;
-  margin-top: 20px;
+  color: white;
+}
+
+
+
+button a{
+  text-decoration: none !important;
+  color: white;
 }
 
 .text{
@@ -75,7 +77,93 @@ button {
   text-decoration: none;
 }
 
+.card{
+text-align: center;
+}
+
+.card img{
+  max-width: 500px;
+}
+
+#addForm {
+text-align: center !important;
+}
+
+.product-table{
+  margin-bottom: 40px;
+}
+
 .container{
   display: flex;
-  justify-content: center;
+  justify-content: space-around;
+  align-items: center;
 }
+
+.btn-finalizar{
+  background-color: #6c757d;
+  color:white;
+}
+
+.fin-compra{
+  text-align: center;
+  padding: 15px;
+}
+
+.login{
+  text-align: center;
+}
+
+.user{
+  width:250px;
+  height: 30px;
+  margin-top: 30px;
+  border-radius: 5px;
+}
+
+.password{
+  width: 250px;
+  margin-top: 30px;
+  height: 30px;
+  border-radius: 5px;
+}
+
+.delete-btn{
+  background-color: #dc3545;
+  color: #fff;
+}
+
+.btn-edit{
+  background-color: #28a745;
+  color: white;
+}
+
+.btn-add-main {
+  background-color: #2d8fdd;
+  color: white;
+  padding: 10px 18px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  margin-bottom: 15px;
+  font-size: 16px;
+  transition: 0.3s;
+}
+.btn-add-main:hover {
+  background-color: #0078d7;
+}
+
+.btn-back {
+  background-color: #3498db; 
+  color: white;
+  padding: 8px 16px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  margin-left: 10px;
+  transition: background 0.3s;
+}
+
+.btn-back:hover {
+  background-color: #2d80bd;
+}
+

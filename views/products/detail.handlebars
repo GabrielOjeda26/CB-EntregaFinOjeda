@@ -1,0 +1,147 @@
+<link rel="stylesheet" href="/css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<div class="card">
+  <h2>{{product.title}}</h2>
+  <img src="{{product.thumbnail}}" alt="{{product.title}}" />
+  <p><strong>Descripción:</strong> {{product.description}}</p>
+  <p><strong>Precio:</strong> ${{product.price}}</p>
+  <p><strong>Categoría:</strong> {{product.category}}</p>
+</div>
+
+<form id="addForm">
+  <button type="button" class="add-to-cart-btn btn-add" 
+          data-id="{{product._id}}" 
+          data-title="{{product.title}}" 
+          data-price="{{product.price}}">
+    Agregar al carrito
+  </button>
+  <button type="button" class="btn-back" id="BtnVolver">Volver</button>
+</form>
+
+<div id="checkoutContainer"></div>
+
+<script src="/js/cartClient.js"></script>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+
+  const Toast = Swal.mixin({
+    toast: true,
+    position: "top-end",
+    showConfirmButton: false,
+    timer: 1500,
+    timerProgressBar: true,
+  });
+
+  //AGREGAR AL CARRITO
+  async function addToCart(pid, title, price) {
+    try {
+      let cid = localStorage.getItem("cartId");
+
+      if (!cid) {
+        const res = await fetch("/api/carts", { method: "POST" });
+        if (!res.ok) throw new Error("No se pudo crear el carrito");
+        const data = await res.json();
+        cid = data._id || data.id;
+        localStorage.setItem("cartId", cid);
+      }
+
+      const res2 = await fetch(`/api/carts/${cid}/product/${pid}`, { method: "POST" });
+      if (!res2.ok) throw new Error("Error al agregar producto");
+
+      let selected = JSON.parse(localStorage.getItem("selectedProducts") || "[]");
+      selected.push({ title, price });
+      localStorage.setItem("selectedProducts", JSON.stringify(selected));
+
+      Toast.fire({
+        icon: "success",
+        title: `Producto "${title}" agregado con éxito`
+      });
+
+      showCheckoutButton(cid);
+    } catch (err) {
+      console.error(err);
+      Swal.fire("Error", "No se pudo agregar el producto al carrito", "error");
+    }
+  }
+
+  function showCheckoutButton(cid) {
+    const container = document.getElementById("checkoutContainer");
+    if (!container) return;
+    container.innerHTML = `<button class="btn-finalizar" id="finalizarCompraBtn">Finalizar compra</button>`;
+  }
+
+  //FINALIZAR COMPRA
+  document.addEventListener("click", async (e) => {
+    if (e.target.classList.contains("btn-finalizar")) {
+      const selected = JSON.parse(localStorage.getItem("selectedProducts") || "[]");
+
+      if (selected.length === 0) {
+        return Swal.fire("Tu carrito está vacío", "", "info");
+      }
+
+      const itemsHtml = selected.map(p => `<li>${p.title} - $${p.price}</li>`).join("");
+      const confirm = await Swal.fire({
+        title: "Resumen de compra",
+        html: `<ul style="text-align:left">${itemsHtml}</ul><br><strong>Total:</strong> $${selected.reduce((acc, p) => acc + Number(p.price), 0)}`,
+        showCancelButton: true,
+        confirmButtonText: "Finalizar compra",
+        cancelButtonText: "Seguir comprando"
+      });
+
+      if (confirm.isConfirmed) {
+        const cid = localStorage.getItem("cartId");
+        const res = await fetch(`/api/carts/${cid}/checkout`, { method: "POST" });
+        const data = await res.json();
+
+        if (res.ok) {
+          const detallesHTML = data.detalle
+            .map(d => `<li>${d.title} (x${d.quantity}) - $${d.subtotal}</li>`)
+            .join("");
+
+          Swal.fire({
+            title: "Compra finalizada ",
+            html: `<ul style="text-align:left">${detallesHTML}</ul><br><strong>Total: $${data.total}</strong>`,
+            icon: "success"
+          });
+
+          localStorage.removeItem("selectedProducts");
+          localStorage.removeItem("cartId");
+          document.getElementById("checkoutContainer").innerHTML = "";
+        } else {
+          Swal.fire("Error", data.error || "No se pudo procesar la compra", "error");
+        }
+      }
+    }
+  });
+
+  //ESCUCHA PARA AGREGAR AL CARRITO
+  document.addEventListener("click", (e) => {
+    if (e.target.classList.contains("add-to-cart-btn")) {
+      const pid = e.target.dataset.id;
+      const title = e.target.dataset.title;
+      const price = e.target.dataset.price;
+      addToCart(pid, title, price);
+    }
+  });
+
+  //BOTÓN VOLVER
+  document.getElementById("BtnVolver").addEventListener("click", () => {
+    Swal.fire({
+      title: "¿Deseas volver a la lista de productos?",
+      icon: "question",
+      showCancelButton: true,
+      confirmButtonText: "Sí, volver",
+      cancelButtonText: "Cancelar",
+      confirmButtonColor: "#3498db",
+      cancelButtonColor: "#aaa"
+    }).then((result) => {
+      if (result.isConfirmed) {
+        window.location.href = "/index";
+      }
+    });
+  });
+});
+</script>
+

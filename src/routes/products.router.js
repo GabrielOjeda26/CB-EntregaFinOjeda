@@ -1,66 +1,106 @@
 import { Router } from "express";
-import ProductManager from "../productManager.js";
+import ProductModel from "../models/product.model.js";
 
 const router = Router();
-const productManager = new ProductManager("./products.json");
 
-// GET 
+// GET /api/products?limit=...&page=...&sort=asc|desc&query=...
 router.get("/", async (req, res) => {
   try {
-    const products = await productManager.getProducts();
-    res.status(200).json({ message: "Lista de productos", products });
+    const {
+      limit = 10,
+      page = 1,
+      sort,
+      query
+    } = req.query;
+
+    // Filtro (buscar por categoría o coincidencia)
+    const filter = query
+      ? {
+          $or: [
+            { category: { $regex: query, $options: "i" } },
+            { title: { $regex: query, $options: "i" } }
+          ]
+        }
+      : {};
+
+    // Ordenamiento por precio
+    const sortOption = sort === "asc" ? { price: 1 } : sort === "desc" ? { price: -1 } : {};
+
+    // 🔹 usar paginate() directamente
+    const result = await ProductModel.paginate(filter, {
+      limit: parseInt(limit),
+      page: parseInt(page),
+      sort: sortOption,
+      lean: true
+    });
+
+    // construir links de paginación
+    const buildLink = (p) => {
+      const params = new URLSearchParams(req.query);
+      params.set("page", p);
+      return `${req.protocol}://${req.get("host")}${req.baseUrl}?${params.toString()}`;
+    };
+
+    res.json({
+      status: "success",
+      payload: result.docs,
+      totalPages: result.totalPages,
+      prevPage: result.prevPage,
+      nextPage: result.nextPage,
+      page: result.page,
+      hasPrevPage: result.hasPrevPage,
+      hasNextPage: result.hasNextPage,
+      prevLink: result.hasPrevPage ? buildLink(result.prevPage) : null,
+      nextLink: result.hasNextPage ? buildLink(result.nextPage) : null
+    });
+
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(500).json({ status: "error", message: error.message });
   }
 });
 
-// GET /:pid
+// GET /api/products/:pid
 router.get("/:pid", async (req, res) => {
   try {
-    const pid = req.params.pid;
-    const products = await productManager.getProducts();
-    const product = products.find(p => p.id === pid);
-
-    if (!product) {
-      return res.status(404).json({ message: "Producto no encontrado" });
-    }
-    res.status(200).json(product);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+    const product = await ProductModel.findById(req.params.pid).lean();
+    if (!product) return res.status(404).json({ error: "Producto no encontrado" });
+    res.json(product);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 });
 
-// POST 
+// POST /api/products
 router.post("/", async (req, res) => {
   try {
-    const newProductData = req.body;
-    const created = await productManager.addProduct(newProductData);
-    res.status(201).json({ message: "Producto añadido", product: created });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+    const body = req.body;
+    // Validar campos mínimos
+    if (!body.title || !body.price) return res.status(400).json({ error: "title y price son requeridos" });
+
+    const product = await ProductModel.create(body);
+    res.status(201).json(product);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 });
 
-// PUT /:pid
+// PUT /api/products/:pid
 router.put("/:pid", async (req, res) => {
   try {
-    const pid = req.params.pid;
-    const updates = req.body;
-    const updatedProduct = await productManager.setProductById(pid, updates);
-    res.status(200).json({ message: "Producto actualizado", product: updatedProduct });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+    const updated = await ProductModel.findByIdAndUpdate(req.params.pid, req.body, { new: true });
+    res.json(updated);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 });
 
-// DELETE /:pid
+// DELETE /api/products/:pid
 router.delete("/:pid", async (req, res) => {
   try {
-    const pid = req.params.pid;
-    const result = await productManager.deleteProductById(pid);
-    res.status(200).json({ message: "Producto eliminado", products: result });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+    await ProductModel.findByIdAndDelete(req.params.pid);
+    res.json({ status: "success" });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 });
 

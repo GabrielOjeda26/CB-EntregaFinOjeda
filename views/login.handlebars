@@ -1,0 +1,22 @@
+<link rel="stylesheet" href="/css/style.css">
+<div class="login">
+  <h2>Iniciar sesión</h2>
+  <form id="loginForm">
+    <input id="user" class="user" placeholder="Usuario"><p>Para ingresar al backoffice usuario:admin</p><p>Para ingresar como cliente dejar los campos vacios o poner cualquiero usuario y contraseña</p><br>
+    <input id="pass" class="password" type="password" placeholder="Contraseña"><p>contraseña:1234</p><br>
+    <button type="submit" class="btn-add">Ingresar</button>
+  </form>
+</div>
+<script>
+document.getElementById('loginForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const user = document.getElementById('user').value;
+  const pass = document.getElementById('pass').value;
+
+  if (user === 'admin' && pass === '1234') {
+    window.location.href = '/home';
+  }else {
+    window.location.href = '/index';
+  }
+});
+</script>
